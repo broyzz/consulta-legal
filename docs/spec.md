@@ -67,7 +67,7 @@ Os campos `resposta` e `trechos` seguem o formato que o Sentinela recebe. Não m
 
 ## Tarefas
 - [x] **T1.** PostgreSQL com pgvector no Docker Compose.
-- [ ] **T2.** Coleta e divisão por artigo, com testes.
+- [x] **T2.** Coleta e divisão por artigo, com testes.
 - [ ] **T3.** Embeddings e ingestão que pode ser repetida.
 - [ ] **T4.** Busca simples e as 50 perguntas.
 - [ ] **T5.** Resposta com citações e recusa, usando o SDK direto.

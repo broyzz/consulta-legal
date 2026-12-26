@@ -15,3 +15,16 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
 - **Desenvolvimento sem Docker.** A máquina de desenvolvimento não tinha Docker. As execuções locais
   usaram um PostgreSQL 18.6 com pgvector 0.8.7 instalado fora do projeto, na mesma porta. O Compose
   foi testado no GitHub Actions.
+
+## T2. Coleta e divisão
+
+- **As leis coletadas ficam no Git (`dados/*.json`), com a data da coleta.** O texto é público, e assim
+  a avaliação pode ser repetida mesmo que o site mude. Descartado: baixar as leis a cada ingestão.
+- **Versão compilada, sem o texto riscado.** O Planalto mantém as redações antigas riscadas na mesma
+  página. Elas são removidas para o sistema não citar regra revogada.
+- **`html5lib` para ler o HTML.** O site não fecha as tags `<p>`. Outros leitores duplicavam texto.
+- **Trechos de até 1.500 caracteres.** Cabem no limite de 512 tokens dos modelos locais. O artigo
+  só é dividido quando passa disso, sempre entre parágrafos.
+- **Link com âncora só quando a página tem uma.** A página do CDC não tem âncoras, e 96 artigos da CLT
+  também não. Nesses casos o link abre a lei no início.
+- **A coleta falha se vierem artigos de menos.** Isso evita gravar dados ruins se o site mudar.
