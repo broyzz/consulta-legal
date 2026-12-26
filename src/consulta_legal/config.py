@@ -14,6 +14,8 @@ class Settings(BaseSettings):
         "postgresql://consulta:consulta@localhost:5442/consulta_legal"
     )
     gemini_api_key: SecretStr = SecretStr("")
+    # Só para ensaios com um servidor simulado. Vazio, usa o Gemini real.
+    gemini_url: str = ""
 
     # "local" roda na própria máquina, sem chave e sem custo.
     embeddings: Literal["gemini", "local"] = "gemini"

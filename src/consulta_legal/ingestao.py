@@ -9,6 +9,7 @@ from consulta_legal.banco import Conexao, conectar, criar_tabelas
 from consulta_legal.coleta import carregar_artigos
 from consulta_legal.divisao import Trecho, dividir_em_trechos
 from consulta_legal.embeddings import Embeddings, criar_embeddings
+from consulta_legal.linha_de_comando import erros_claros
 
 TAMANHO_DO_LOTE = 50
 
@@ -60,7 +61,7 @@ def gravar_vetores(conexao: Conexao, embeddings: Embeddings) -> int:
 
 def main() -> None:
     trechos = [t for artigo in carregar_artigos() for t in dividir_em_trechos(artigo)]
-    with conectar() as conexao:
+    with erros_claros(), conectar() as conexao:
         conexao.autocommit = True
         criar_tabelas(conexao)
         gravar_trechos(conexao, trechos)

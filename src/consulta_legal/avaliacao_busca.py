@@ -14,6 +14,7 @@ from typing import Any
 from consulta_legal.banco import conectar
 from consulta_legal.busca import ModoDeBusca, buscar
 from consulta_legal.embeddings import criar_embeddings
+from consulta_legal.linha_de_comando import erros_claros
 
 PASTA = Path(__file__).parents[2] / "avaliacao"
 
@@ -53,14 +54,17 @@ def salvar(nome: str, conteudo: dict[str, Any]) -> None:
     pasta = PASTA / "resultados"
     pasta.mkdir(exist_ok=True)
     texto = json.dumps(conteudo, ensure_ascii=False, indent=1)
-    (pasta / f"{nome}.json").write_text(texto + "\n", encoding="utf-8")
+    # A troca é de uma vez: interromper o programa no meio não corrompe o resultado anterior.
+    temporario = pasta / f"{nome}.tmp"
+    temporario.write_text(texto + "\n", encoding="utf-8")
+    temporario.replace(pasta / f"{nome}.json")
 
 
 def main() -> None:
     perguntas = [p for p in carregar_perguntas() if p.artigos]
-    embeddings = criar_embeddings(tentativas=8)
     resultados, posicoes = {}, {}
-    with conectar() as conexao:
+    with erros_claros(), conectar() as conexao:
+        embeddings = criar_embeddings(tentativas=8)
         for modo in ModoDeBusca:
             # A primeira busca carrega o modelo e não entra no tempo.
             buscar(conexao, embeddings, "aquecimento", modo=modo)

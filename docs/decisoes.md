@@ -73,6 +73,11 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
   reconhecidos pela outra. Com `httpx`, o tempo esgotado virava erro 500. O problema só apareceu ao usar
   o SDK de verdade contra um servidor local que não respondia.
 
+- **A pergunta é validada antes do banco e da chave.** Ao executar a API sem a chave, uma pergunta vazia
+  dava 503 em vez de 422. Os testes não viam isso porque trocavam as dependências.
+- **Sem vetores do modelo configurado, erro 503.** Antes, a busca por palavra respondia sozinha e escondia
+  que faltava rodar a ingestão depois de trocar `EMBEDDINGS`.
+
 ## T6. Busca híbrida
 
 - **Fusão por posição (RRF, constante 60).** As notas das duas buscas têm escalas diferentes. Somar
@@ -114,4 +119,13 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
 - **O juiz é o mesmo modelo que responde.** É barato, mas um modelo tende a ser generoso consigo mesmo.
   Por isso há uma amostra para revisão manual.
 - **As respostas são salvas antes da fidelidade.** Se o juiz falhar, as respostas já pagas não se perdem.
+- **A avaliação continua de onde parou.** A cota gratuita pode acabar no meio. Cada resposta é gravada na
+  hora, e o mesmo comando faz só o que falta. As respostas só são aproveitadas se o modelo, os embeddings e
+  as instruções forem os mesmos.
+- **Pausa de 5 segundos por chamada, como padrão.** O Google deixou de publicar os limites gratuitos em uma
+  tabela, então o valor é conservador e pode ser trocado com `--intervalo`.
+- **Falha do modelo não conta como recusa.** Contar um erro como "não encontrei" melhoraria a nota sem
+  motivo. A linha fica marcada e é refeita na próxima execução.
+- **`GEMINI_URL` permite ensaiar com um servidor simulado.** O resultado do ensaio vai para outro arquivo,
+  fora do Git, para não ser confundido com uma medição.
 - **O custo não inclui o vetor da pergunta nem o juiz.** Modelo sem preço cadastrado fica sem custo.

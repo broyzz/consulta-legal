@@ -9,8 +9,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from consulta_legal.banco import Conexao, conectar
+from consulta_legal.banco import Conexao, LeisNaoCarregadas, conectar
 from consulta_legal.embeddings import Embeddings, criar_embeddings
+from consulta_legal.linha_de_comando import erros_claros
 from consulta_legal.reranking import pontuar
 
 LIMITE_DE_TRECHOS = 5
@@ -122,10 +123,17 @@ def buscar(
     modo: ModoDeBusca = ModoDeBusca.RERANKING,
     limite: int = LIMITE_DE_TRECHOS,
 ) -> list[TrechoEncontrado]:
-    if modo == ModoDeBusca.SIMPLES:
-        return buscar_por_sentido(conexao, embeddings, pergunta, lei, limite)
+    simples = modo == ModoDeBusca.SIMPLES
+    por_sentido = buscar_por_sentido(
+        conexao, embeddings, pergunta, lei, limite if simples else CANDIDATOS
+    )
+    # Sem vetores do modelo configurado, a busca por palavra esconderia a falta da ingestão.
+    if not por_sentido:
+        raise LeisNaoCarregadas
+    if simples:
+        return por_sentido
     candidatos = combinar(
-        buscar_por_sentido(conexao, embeddings, pergunta, lei, CANDIDATOS),
+        por_sentido,
         buscar_por_palavra(conexao, pergunta, lei, CANDIDATOS),
     )
     if modo == ModoDeBusca.RERANKING:
@@ -140,7 +148,7 @@ def main() -> None:
     leitor.add_argument("--lei", choices=["CDC", "CLT"])
     leitor.add_argument("--modo", type=ModoDeBusca, choices=list(ModoDeBusca), default="reranking")
     opcoes = leitor.parse_args()
-    with conectar() as conexao:
+    with erros_claros(), conectar() as conexao:
         for trecho in buscar(conexao, criar_embeddings(), opcoes.pergunta, opcoes.lei, opcoes.modo):
             print(f"[{trecho.id}] {trecho.texto[:150]}\n")
 

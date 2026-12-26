@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS vetores (
 Conexao = psycopg.Connection[tuple[Any, ...]]
 
 
+class LeisNaoCarregadas(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("Leis não carregadas. Rode: uv run python -m consulta_legal.ingestao")
+
+
 def conectar(url: str | None = None) -> Conexao:
     """Abre uma conexão que já entende o tipo `vector`."""
     conexao = psycopg.connect(url or settings.database_url.get_secret_value(), connect_timeout=5)

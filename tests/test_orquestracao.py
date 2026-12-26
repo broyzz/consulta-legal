@@ -3,8 +3,9 @@
 import json
 
 import pytest
-from conftest import EmbeddingsFalsos, GeminiFalso
+from conftest import EmbeddingsFalsos
 from fastapi.testclient import TestClient
+from gemini_falso import GeminiFalso
 from google import genai
 from google.genai import types
 from langchain_google_genai import ChatGoogleGenerativeAI

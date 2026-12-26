@@ -10,7 +10,7 @@ from google import genai
 from google.genai import types
 
 from consulta_legal.config import settings
-from consulta_legal.gemini import criar_cliente
+from consulta_legal.gemini import RespostaInvalida, criar_cliente
 
 Vetor = np.ndarray
 
@@ -48,7 +48,9 @@ class EmbeddingsGemini:
         )
         vetores = [np.array(e.values, dtype=np.float32) for e in resposta.embeddings or []]
         if len(vetores) != len(textos):
-            raise ValueError(f"O Gemini devolveu {len(vetores)} vetores para {len(textos)} textos")
+            raise RespostaInvalida(
+                f"O Gemini devolveu {len(vetores)} vetores para {len(textos)} textos"
+            )
         return vetores
 
 

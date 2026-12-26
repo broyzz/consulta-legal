@@ -8,3 +8,6 @@ __pycache__/
 .coverage
 dist/
 logs/
+# Ensaios com o Gemini simulado: não são resultados.
+avaliacao/resultados/simulado-*
+avaliacao/resultados/*.tmp

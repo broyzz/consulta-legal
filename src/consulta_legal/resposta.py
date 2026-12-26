@@ -16,7 +16,7 @@ from consulta_legal.banco import Conexao
 from consulta_legal.busca import ModoDeBusca, TrechoEncontrado, buscar
 from consulta_legal.config import settings
 from consulta_legal.embeddings import Embeddings
-from consulta_legal.gemini import criar_cliente
+from consulta_legal.gemini import RespostaInvalida, criar_cliente
 
 log = logging.getLogger(__name__)
 
@@ -76,14 +76,6 @@ class Modelo(Protocol):
     def gerar(self, pergunta: str, trechos: Sequence[TrechoEncontrado]) -> Geracao: ...
 
 
-class RespostaInvalida(RuntimeError):
-    """O modelo não devolveu o formato combinado."""
-
-
-class LeisNaoCarregadas(RuntimeError):
-    pass
-
-
 class ModeloGemini:
     def __init__(self, cliente: genai.Client, nome: str) -> None:
         self.cliente = cliente
@@ -127,8 +119,6 @@ def responder(
     modo: ModoDeBusca = ModoDeBusca.RERANKING,
 ) -> Execucao:
     trechos = buscar(conexao, embeddings, pergunta, lei, modo)
-    if not trechos:
-        raise LeisNaoCarregadas
     geracao = modelo.gerar(pergunta, trechos)
     return Execucao(trechos, geracao, conferir(geracao.conteudo, trechos))
 

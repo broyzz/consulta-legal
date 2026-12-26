@@ -1,5 +1,7 @@
 # Consulta Legal
 
+[![CI](https://github.com/broyzz/consulta-legal/actions/workflows/ci.yml/badge.svg)](https://github.com/broyzz/consulta-legal/actions/workflows/ci.yml)
+
 Responde perguntas sobre o Código de Defesa do Consumidor (CDC) e a CLT, cita o artigo usado e diz
 "não encontrei" quando a lei não traz a resposta.
 
@@ -58,7 +60,8 @@ Dados completos: [avaliacao/resultados](avaliacao/resultados).
 ### Respostas
 
 **Ainda não medidas.** Recusas, fidelidade (Ragas), tempo e custo dependem da chave do Gemini. O comando
-está pronto em [docs/como-testar.md](docs/como-testar.md#5-medir-as-respostas).
+está pronto em [docs/como-testar.md](docs/como-testar.md#5-medir-as-respostas) e foi ensaiado do começo ao
+fim com um servidor simulado. Se a cota gratuita acabar no meio, ele continua de onde parou.
 
 ### SDK direto ou LangChain
 
@@ -79,7 +82,7 @@ Requisitos: [uv](https://docs.astral.sh/uv/), Docker e uma chave do
 
 ```powershell
 uv sync
-Copy-Item .env.example .env      # preencha GEMINI_API_KEY
+Copy-Item .env.example .env      # preencha GEMINI_API_KEY e use EMBEDDINGS=local
 docker compose up -d --wait
 uv run python -m consulta_legal.ingestao
 uv run fastapi dev src/consulta_legal/main.py --port 8002
@@ -117,11 +120,13 @@ Todas as decisões, com motivos e alternativas: [docs/decisoes.md](docs/decisoes
 
 ## O que foi testado, e como
 
+Cada critério da especificação, com a prova: [docs/criterios-de-aceite.md](docs/criterios-de-aceite.md).
+
 | Parte | Como |
 |---|---|
 | Coleta, ingestão e busca | Execução real, com as leis completas |
 | Docker Compose | No GitHub Actions. Não foi executado na máquina de desenvolvimento |
-| SDK do Gemini e LangChain | Bibliotecas reais contra um servidor HTTP simulado |
+| SDK do Gemini, LangChain e Ragas | Bibliotecas reais contra um [servidor HTTP simulado](tests/gemini_falso.py) |
 | Embeddings do Gemini | Só com cliente simulado |
 | Respostas, custo e fidelidade reais | **Pendente** |
 

@@ -10,19 +10,18 @@ from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import Runnable, RunnableLambda, RunnablePassthrough
 from langchain_google_genai import ChatGoogleGenerativeAI
+from pydantic import SecretStr
 
 from consulta_legal.banco import Conexao
 from consulta_legal.busca import ModoDeBusca, buscar
 from consulta_legal.config import settings
 from consulta_legal.embeddings import Embeddings
-from consulta_legal.gemini import LIMITE_DE_ESPERA_EM_SEGUNDOS
+from consulta_legal.gemini import LIMITE_DE_ESPERA_EM_SEGUNDOS, RespostaInvalida, ler_chave
 from consulta_legal.resposta import (
     INSTRUCOES,
     Execucao,
     Geracao,
-    LeisNaoCarregadas,
     RespostaDoModelo,
-    RespostaInvalida,
     conferir,
     montar_mensagem,
 )
@@ -31,7 +30,8 @@ from consulta_legal.resposta import (
 def criar_chat(tentativas: int = 1) -> BaseChatModel:
     return ChatGoogleGenerativeAI(
         model=settings.modelo_de_resposta,
-        api_key=settings.gemini_api_key,
+        api_key=SecretStr(ler_chave()),
+        base_url=settings.gemini_url or None,
         timeout=LIMITE_DE_ESPERA_EM_SEGUNDOS,
         max_retries=tentativas,
     )
@@ -46,10 +46,7 @@ def criar_cadeia(
     """Recebe {"pergunta": ..., "lei": ...}, busca os trechos, gera e confere a resposta."""
 
     def recuperar(entrada: dict[str, Any]) -> Any:
-        trechos = buscar(conexao, embeddings, entrada["pergunta"], entrada.get("lei"), modo)
-        if not trechos:
-            raise LeisNaoCarregadas
-        return trechos
+        return buscar(conexao, embeddings, entrada["pergunta"], entrada.get("lei"), modo)
 
     def escrever_mensagem(dados: dict[str, Any]) -> dict[str, str]:
         return {"mensagem": montar_mensagem(dados["pergunta"], dados["trechos"])}

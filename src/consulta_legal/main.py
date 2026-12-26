@@ -2,27 +2,22 @@
 
 import logging
 from collections.abc import Iterator
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import httpx2
 import psycopg
 from fastapi import Depends, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from google.genai.errors import APIError
 from pydantic import BaseModel, StringConstraints
 
-from consulta_legal.banco import Conexao, conectar
+from consulta_legal.banco import Conexao, LeisNaoCarregadas, conectar
 from consulta_legal.busca import ModoDeBusca
 from consulta_legal.config import settings
 from consulta_legal.embeddings import Embeddings, criar_embeddings
-from consulta_legal.gemini import ChaveAusente
-from consulta_legal.resposta import (
-    LeisNaoCarregadas,
-    Modelo,
-    RespostaInvalida,
-    criar_modelo,
-    responder,
-)
+from consulta_legal.gemini import ChaveAusente, RespostaInvalida
+from consulta_legal.resposta import Modelo, criar_modelo, responder
 
 logging.basicConfig(level=settings.log_level)
 log = logging.getLogger(__name__)
@@ -34,7 +29,11 @@ app = FastAPI(title="consulta-legal")
 
 class Pergunta(BaseModel):
     pergunta: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
+        # O PostgreSQL não aceita o caractere nulo.
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=1000, pattern=r"^[^\x00]*$"
+        ),
     ]
     lei: Literal["CDC", "CLT"] | None = None
 
@@ -59,17 +58,19 @@ class Resposta(BaseModel):
     aviso: str = AVISO
 
 
-def abrir_conexao() -> Iterator[Conexao]:
+# As dependências recebem a pergunta para só rodarem se ela for válida. Sem isso, uma pergunta
+# vazia daria 503 quando faltasse o banco ou a chave.
+def abrir_conexao(entrada: Pergunta) -> Iterator[Conexao]:
     with conectar() as conexao:
         yield conexao
 
 
 # Funções com nome próprio: `Depends` leria `tentativas` como parâmetro da URL.
-def obter_embeddings() -> Embeddings:
+def obter_embeddings(entrada: Pergunta) -> Embeddings:
     return criar_embeddings()
 
 
-def obter_modelo() -> Modelo:
+def obter_modelo(entrada: Pergunta) -> Modelo:
     return criar_modelo()
 
 
@@ -103,6 +104,18 @@ def _erro(status: int, mensagem: str) -> JSONResponse:
     return JSONResponse({"detail": mensagem, "aviso": AVISO}, status_code=status)
 
 
+@app.exception_handler(RequestValidationError)
+def pergunta_invalida(_: Request, erro: RequestValidationError) -> JSONResponse:
+    """Acrescenta o aviso e junta o mesmo erro visto por mais de uma dependência."""
+    detalhes: list[dict[str, Any]] = []
+    for item in erro.errors():
+        # O texto recebido não volta na resposta: pode ter caracteres que o JSON não aceita.
+        detalhe = {"type": item["type"], "loc": list(item["loc"]), "msg": item["msg"]}
+        if detalhe not in detalhes:
+            detalhes.append(detalhe)
+    return JSONResponse({"detail": detalhes, "aviso": AVISO}, status_code=422)
+
+
 @app.exception_handler(psycopg.OperationalError)
 def banco_fora_do_ar(_: Request, erro: Exception) -> JSONResponse:
     log.error("Banco fora do ar: %s", erro)
@@ -112,7 +125,7 @@ def banco_fora_do_ar(_: Request, erro: Exception) -> JSONResponse:
 @app.exception_handler(psycopg.errors.UndefinedTable)
 @app.exception_handler(LeisNaoCarregadas)
 def banco_sem_dados(_: Request, erro: Exception) -> JSONResponse:
-    return _erro(503, "Leis não carregadas. Rode: uv run python -m consulta_legal.ingestao")
+    return _erro(503, str(LeisNaoCarregadas()))
 
 
 @app.exception_handler(ChaveAusente)

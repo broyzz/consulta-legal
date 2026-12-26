@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from consulta_legal.embeddings import EmbeddingsGemini
+from consulta_legal.gemini import RespostaInvalida
 
 
 def cliente_que_devolve(quantidade: int) -> MagicMock:
@@ -23,5 +24,5 @@ def test_gemini_recebe_um_conteudo_por_texto_com_o_prefixo_da_tarefa() -> None:
 
 def test_gemini_com_menos_vetores_que_textos_e_erro() -> None:
     embeddings = EmbeddingsGemini(cliente_que_devolve(1), "gemini-embedding-2")
-    with pytest.raises(ValueError, match="1 vetores para 2 textos"):
+    with pytest.raises(RespostaInvalida, match="1 vetores para 2 textos"):
         embeddings.documentos(["a", "b"])

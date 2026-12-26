@@ -7,6 +7,7 @@ import pytest
 from conftest import EmbeddingsFalsos
 from fastapi.testclient import TestClient
 from google.genai.errors import APIError
+from pydantic import SecretStr
 
 from consulta_legal.banco import Conexao
 from consulta_legal.busca import TrechoEncontrado
@@ -87,6 +88,35 @@ def test_sem_base_nao_ha_citacoes(api_com_leis: TestClient, citados: tuple[str, 
 @pytest.mark.parametrize("pergunta", ["", "   ", "a" * 1001])
 def test_pergunta_invalida(api: TestClient, pergunta: str) -> None:
     assert perguntar(api, pergunta=pergunta).status_code == 422
+
+
+@pytest.mark.parametrize("pergunta", ["", "a" * 1001, "nulo \x00"])
+def test_pergunta_invalida_e_422_mesmo_sem_banco_e_sem_chave(
+    monkeypatch: pytest.MonkeyPatch, pergunta: str
+) -> None:
+    """Usa as dependências reais: antes, a falta da chave escondia o erro da pergunta."""
+    monkeypatch.setattr(settings, "gemini_api_key", SecretStr(""))
+    monkeypatch.setattr(settings, "embeddings", "gemini")
+    monkeypatch.setattr(settings, "database_url", SecretStr("postgresql://x@127.0.0.1:1/x"))
+    resposta = perguntar(TestClient(app), pergunta=pergunta)
+    assert resposta.status_code == 422
+    assert resposta.json()["aviso"] == AVISO
+    assert len(resposta.json()["detail"]) == 1
+
+
+def test_texto_que_nao_e_unicode_valido_e_422(api: TestClient) -> None:
+    corpo = b'{"pergunta": "f\\ud800"}'
+    resposta = api.post("/perguntas", content=corpo, headers={"content-type": "application/json"})
+    assert resposta.status_code == 422
+
+
+def test_leis_sem_vetores_do_modelo_configurado(api: TestClient, banco_vazio: Conexao) -> None:
+    """A busca por palavra acharia algo e esconderia que falta rodar a ingestão."""
+    gravar_trechos(banco_vazio, TRECHOS)
+    app.dependency_overrides[abrir_conexao] = lambda: banco_vazio
+    resposta = perguntar(api)
+    assert resposta.status_code == 503
+    assert "ingestao" in resposta.json()["detail"]
 
 
 def test_lei_desconhecida(api: TestClient) -> None:

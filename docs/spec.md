@@ -77,18 +77,8 @@ Os campos `resposta` e `trechos` seguem o formato que o Sentinela recebe. Não m
 - [ ] **T8.** Refazer a orquestração com LangChain e comparar. *Comparados comportamento e tempo com servidor simulado. Falta comparar as respostas reais.*
 - [ ] **T9.** GitHub Actions, tabela de resultados e README. *Falta a tabela das respostas, que depende da chave.*
 
-## Conferência dos critérios (26/12/2026)
-| Critério | Situação | Como foi conferido |
-|---|---|---|
-| R1 | Atendido | Artigo 49 completo e com link, lido do banco real |
-| R2 | Atendido | Segunda ingestão: 1.284 trechos e nenhum vetor novo |
-| R3, filtro | Atendido | Só trechos do CDC com o filtro, no banco real |
-| R3, artigo 49 | Atendido | Primeiro lugar na busca híbrida e com reranking |
-| R4 | Atendido | `RERANKING` na API e `--modo` na linha de comando |
-| R5 | Falta o Gemini real | Teste com modelo simulado |
-| R6 | Falta o Gemini real | Teste com modelo simulado |
-| R7 | Atendido | Modelo simulado, como pede o critério |
-| R8 | Atendido | Tabela no README |
+## Conferência dos critérios
+R1 a R4, R7 e R8 atendidos. R5 e R6 dependem do Gemini real. Provas em `docs/criterios-de-aceite.md`.
 
 ## Decisões tomadas
 - O tema são leis: Código de Defesa do Consumidor e CLT.

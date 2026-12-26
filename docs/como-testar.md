@@ -81,16 +81,48 @@ Invoke-RestMethod http://localhost:8002/perguntas -Method Post -ContentType "app
 
 As três primeiras linhas ainda **não foram verificadas com o Gemini real**. As demais foram.
 
+Se aparecer o erro 503 com `Leis não carregadas`, rode a ingestão. Isso também acontece depois de trocar
+`EMBEDDINGS`, porque cada modelo tem os seus vetores.
+
 ## 5. Medir as respostas
 
+Com `GEMINI_API_KEY` e `EMBEDDINGS=local` no `.env` e as leis carregadas (passo 2), basta um comando:
+
 ```powershell
-uv run python -m consulta_legal.avaliacao_respostas --orquestracao sdk
-uv run python -m consulta_legal.avaliacao_respostas --orquestracao langchain --sem-fidelidade
+uv run python -m consulta_legal.avaliacao_respostas
 ```
 
-- Cada comando faz 50 perguntas ao Gemini. A fidelidade faz mais duas chamadas por resposta.
-- Se a camada gratuita reclamar do limite, acrescente `--intervalo 5`.
-- Os resultados vão para `avaliacao/resultados/respostas-*.json`. Meta: 9 recusas corretas em 10.
+- Ele faz as 50 perguntas com o SDK direto, mede a fidelidade e repete as perguntas com o LangChain. São
+  100 chamadas para as respostas e até 100 para a fidelidade.
+- Há uma pausa de 5 segundos por chamada, para respeitar a camada gratuita. Conte com pelo menos 20
+  minutos.
+- O Google não publica mais os limites gratuitos em uma tabela. Veja os seus em
+  https://aistudio.google.com/rate-limit. Se o limite por minuto for menor que 12, aumente a pausa:
+  `--intervalo 10`.
+- **Se parar no meio, rode o mesmo comando de novo.** Cada resposta é salva na hora, e as prontas não são
+  pagas outra vez. A cota diária renova à meia-noite no horário do Pacífico (4h ou 5h em Brasília).
+- Termina com `falhas_do_modelo: 0` e `"completa": true` nos arquivos
+  `avaliacao/resultados/respostas-sdk.json` e `respostas-langchain.json`. Meta: 9 recusas corretas em 10.
+- Para medir tudo outra vez, use `--recomecar`. Ele descarta as respostas e a revisão humana anteriores.
+
+### Ensaiar sem a chave
+
+Um servidor local imita o Gemini. O SDK, o LangChain e o Ragas são os reais, e as respostas são falsas.
+
+```powershell
+uv run python tests/gemini_falso.py --porta 8099
+```
+
+Em outro terminal:
+
+```powershell
+$env:GEMINI_URL = "http://127.0.0.1:8099"; $env:GEMINI_API_KEY = "falsa"; $env:EMBEDDINGS = "local"
+uv run python -m consulta_legal.avaliacao_respostas --intervalo 0
+Remove-Item Env:GEMINI_URL, Env:GEMINI_API_KEY, Env:EMBEDDINGS
+```
+
+O resultado vai para `simulado-respostas-*.json`, que o Git ignora. Esses números não medem nada. Para ver
+a cota acabar e a avaliação continuar depois, inicie o servidor com `--limite 20` e reinicie sem o limite.
 
 ## 6. Revisão humana
 
