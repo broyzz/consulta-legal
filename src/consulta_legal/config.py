@@ -20,5 +20,8 @@ class Settings(BaseSettings):
     modelo_de_embeddings: str = "gemini-embedding-2"
     modelo_de_resposta: str = "gemini-3.5-flash-lite"
 
+    # Desligado, a API usa a busca híbrida sem reordenar os resultados.
+    reranking: bool = True
+
 
 settings = Settings()

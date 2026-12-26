@@ -85,3 +85,16 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
   das da lei, e a busca por palavra traz ruído. Ela foi mantida porque amplia os candidatos: 38 dos 40
   artigos certos aparecem no conjunto das duas buscas, contra 36 só por sentido. O reranking aproveita
   essa diferença. Os números estão no README.
+
+## T7. Reranking
+
+- **`mmarco-mMiniLMv2-L12-H384-v1` em versão compacta de 118 MB.** É pequeno, multilíngue e tem licença
+  Apache 2.0. Roda na CPU. Descartados: `jina-reranker-v2`, cuja licença proíbe uso comercial, e
+  `bge-reranker-v2-m3`, com 570 MB ou mais.
+- **Reordena 20 candidatos.** O custo cresce com a quantidade: a busca passa de cerca de 15 ms para
+  1 segundo em um notebook. O artigo certo estava entre os 20 em 35 das 40 perguntas, e o reranking levou
+  todas as 35 ao top 5. O próximo ganho depende de melhorar os candidatos.
+- **O artigo pedido pelo número continua em primeiro.** Modelos de reranking confundem números parecidos.
+- **Liga e desliga com `RERANKING` na API e com `--modo` na linha de comando.**
+- **As escolhas foram feitas olhando as mesmas 40 perguntas.** O resultado pode ser um pouco otimista
+  para perguntas novas.

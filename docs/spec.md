@@ -73,7 +73,7 @@ Os campos `resposta` e `trechos` seguem o formato que o Sentinela recebe. Não m
 - [x] **T4.** Busca simples e as 50 perguntas.
 - [ ] **T5.** Resposta com citações e recusa, usando o SDK direto. *Código pronto e testado com modelo simulado. Falta executar com a chave do Gemini.*
 - [x] **T6.** Busca híbrida e filtros, com nova medição.
-- [ ] **T7.** Reranking, com nova medição.
+- [x] **T7.** Reranking, com nova medição.
 - [ ] **T8.** Refazer a orquestração com LangChain e comparar.
 - [ ] **T9.** GitHub Actions, tabela de resultados e README.
 

@@ -10,6 +10,7 @@ from google.genai.errors import APIError
 
 from consulta_legal.banco import Conexao
 from consulta_legal.busca import TrechoEncontrado
+from consulta_legal.config import settings
 from consulta_legal.divisao import Trecho
 from consulta_legal.gemini import ChaveAusente
 from consulta_legal.ingestao import gravar_trechos, gravar_vetores
@@ -37,7 +38,8 @@ class ModeloSimulado:
 
 
 @pytest.fixture
-def api() -> Iterator[TestClient]:
+def api(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setattr(settings, "reranking", False)  # evita baixar o modelo nos testes
     app.dependency_overrides[obter_embeddings] = EmbeddingsFalsos
     app.dependency_overrides[obter_modelo] = lambda: ModeloSimulado("cdc-art-49")
     app.dependency_overrides[abrir_conexao] = lambda: None
@@ -118,3 +120,17 @@ def test_banco_fora_do_ar(api: TestClient) -> None:
 def test_falhas_do_modelo(api_com_leis: TestClient, erro: Exception, status: int) -> None:
     app.dependency_overrides[obter_modelo] = lambda: ModeloSimulado(erro=erro)
     assert perguntar(api_com_leis).status_code == status
+
+
+def test_reranking_pode_ser_ligado_e_desligado(
+    api_com_leis: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    app.dependency_overrides[obter_modelo] = lambda: ModeloSimulado()
+    monkeypatch.setattr(
+        "consulta_legal.busca.pontuar", lambda _, textos: [float("CLT" in t) for t in textos]
+    )
+    desligado = perguntar(api_com_leis).json()["trechos"]
+    monkeypatch.setattr(settings, "reranking", True)
+    ligado = perguntar(api_com_leis).json()["trechos"]
+    assert [t["id"] for t in desligado] == ["cdc-art-49", "clt-art-129"]
+    assert [t["id"] for t in ligado] == ["clt-art-129", "cdc-art-49"]

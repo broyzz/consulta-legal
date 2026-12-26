@@ -12,7 +12,7 @@ from google.genai.errors import APIError
 from pydantic import BaseModel, StringConstraints
 
 from consulta_legal.banco import Conexao, conectar
-from consulta_legal.busca import buscar
+from consulta_legal.busca import ModoDeBusca, buscar
 from consulta_legal.config import settings
 from consulta_legal.embeddings import Embeddings, criar_embeddings
 from consulta_legal.gemini import ChaveAusente
@@ -83,7 +83,8 @@ def perguntar(
     embeddings: Annotated[Embeddings, Depends(obter_embeddings)],
     modelo: Annotated[Modelo, Depends(obter_modelo)],
 ) -> Resposta:
-    trechos = buscar(conexao, embeddings, entrada.pergunta, entrada.lei)
+    modo = ModoDeBusca.RERANKING if settings.reranking else ModoDeBusca.HIBRIDA
+    trechos = buscar(conexao, embeddings, entrada.pergunta, entrada.lei, modo)
     if not trechos:
         raise BancoSemDados
     conferida = conferir(modelo.gerar(entrada.pergunta, trechos).conteudo, trechos)

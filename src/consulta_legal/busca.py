@@ -11,6 +11,7 @@ from enum import StrEnum
 
 from consulta_legal.banco import Conexao, conectar
 from consulta_legal.embeddings import Embeddings, criar_embeddings
+from consulta_legal.reranking import pontuar
 
 LIMITE_DE_TRECHOS = 5
 CANDIDATOS = 20
@@ -21,6 +22,7 @@ ARTIGO_PEDIDO = re.compile(r"\bart(?:igo|\.)?\s*(\d[\d.]*)º?(?:-([A-Z]{1,2})\b)
 class ModoDeBusca(StrEnum):
     SIMPLES = "simples"
     HIBRIDA = "hibrida"
+    RERANKING = "reranking"
 
 
 @dataclass(frozen=True)
@@ -105,12 +107,19 @@ def combinar(*listas: Sequence[TrechoEncontrado]) -> list[TrechoEncontrado]:
     return sorted(pontos, key=lambda trecho: -pontos[trecho])
 
 
+def reordenar(pergunta: str, trechos: Sequence[TrechoEncontrado]) -> list[TrechoEncontrado]:
+    if not trechos:
+        return []
+    notas = pontuar(pergunta, [t.texto_para_busca for t in trechos])
+    return [t for _, t in sorted(zip(notas, trechos, strict=True), key=lambda par: -par[0])]
+
+
 def buscar(
     conexao: Conexao,
     embeddings: Embeddings,
     pergunta: str,
     lei: str | None = None,
-    modo: ModoDeBusca = ModoDeBusca.HIBRIDA,
+    modo: ModoDeBusca = ModoDeBusca.RERANKING,
     limite: int = LIMITE_DE_TRECHOS,
 ) -> list[TrechoEncontrado]:
     if modo == ModoDeBusca.SIMPLES:
@@ -119,6 +128,8 @@ def buscar(
         buscar_por_sentido(conexao, embeddings, pergunta, lei, CANDIDATOS),
         buscar_por_palavra(conexao, pergunta, lei, CANDIDATOS),
     )
+    if modo == ModoDeBusca.RERANKING:
+        candidatos = reordenar(pergunta, candidatos[:CANDIDATOS])
     pedidos = buscar_artigo_pedido(conexao, pergunta, lei)
     return list(dict.fromkeys(pedidos + candidatos))[:limite]
 
@@ -127,7 +138,7 @@ def main() -> None:
     leitor = argparse.ArgumentParser(description="Busca trechos das leis, sem gerar resposta.")
     leitor.add_argument("pergunta")
     leitor.add_argument("--lei", choices=["CDC", "CLT"])
-    leitor.add_argument("--modo", type=ModoDeBusca, choices=list(ModoDeBusca), default="hibrida")
+    leitor.add_argument("--modo", type=ModoDeBusca, choices=list(ModoDeBusca), default="reranking")
     opcoes = leitor.parse_args()
     with conectar() as conexao:
         for trecho in buscar(conexao, criar_embeddings(), opcoes.pergunta, opcoes.lei, opcoes.modo):
