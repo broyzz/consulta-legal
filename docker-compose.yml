@@ -1,0 +1,21 @@
+services:
+  banco:
+    image: pgvector/pgvector:0.8.7-pg18
+    environment:
+      POSTGRES_USER: consulta
+      POSTGRES_PASSWORD: consulta # apenas para uso local
+      POSTGRES_DB: consulta_legal
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      # A partir do PostgreSQL 18 o volume fica neste diretório, e não em .../data.
+      - dados_banco:/var/lib/postgresql
+    healthcheck:
+      # -h localhost evita aceitar o servidor temporário da inicialização.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U consulta -d consulta_legal"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  dados_banco:
