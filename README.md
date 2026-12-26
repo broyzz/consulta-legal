@@ -1,9 +1,15 @@
 # Consulta Legal
 
 [![CI](https://github.com/broyzz/consulta-legal/actions/workflows/ci.yml/badge.svg)](https://github.com/broyzz/consulta-legal/actions/workflows/ci.yml)
+[![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](pyproject.toml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green.svg)](LICENSE)
 
 Responde perguntas sobre o Código de Defesa do Consumidor (CDC) e a CLT, cita o artigo usado e diz
 "não encontrei" quando a lei não traz a resposta.
+
+> **In English:** retrieval-augmented question answering over two Brazilian laws. Hybrid search (pgvector and
+> full text) with a local reranker finds the right article in the top 5 for 87.5% of 40 test questions. Any
+> answer citing something the model was not given is rejected by code.
 
 > Conteúdo informativo. Não é aconselhamento jurídico.
 
@@ -35,6 +41,21 @@ flowchart LR
 3. Um modelo local reordena os 20 melhores candidatos e ficam 5.
 4. O Gemini responde em JSON e informa quais trechos usou.
 5. O sistema confere as citações. Se alguma não foi enviada ao modelo, a resposta é descartada.
+
+## Exemplo da busca
+
+Pergunta: *"posso vender parte das minhas férias?"*. O artigo certo não usa a palavra "vender": fala em "converter em
+abono pecuniário". A resposta está no artigo 143 da CLT.
+
+| Posição | Busca simples | Híbrida com reranking |
+|---|---|---|
+| 1 | CLT, art. 138 | **CLT, art. 143** |
+| 2 | CLT, art. 136 | CLT, art. 138 |
+| 3 | CLT, art. 134 | CLT, art. 130 |
+| 4 | CLT, art. 144 | CLT, art. 51 |
+| 5 | CLT, art. 130 | CLT, art. 134 |
+
+Saída real de `uv run python -m consulta_legal.busca`, com os embeddings locais.
 
 ## Resultados
 
@@ -138,3 +159,7 @@ Cada critério da especificação, com a prova: [docs/criterios-de-aceite.md](do
   interpretado.
 - A página do CDC não tem âncoras, então o link abre a lei no início. O mesmo vale para 96 artigos da CLT.
 - A busca por palavra depende dos acentos: "ferias" não encontra "férias".
+
+## Licença
+
+[MIT](LICENSE).
