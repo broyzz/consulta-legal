@@ -1,0 +1,91 @@
+"""Mede com que frequência o artigo certo aparece entre os primeiros resultados.
+
+Uso: python -m consulta_legal.avaliacao_busca
+"""
+
+import json
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from statistics import mean, median
+from time import perf_counter
+from typing import Any
+
+from consulta_legal.banco import conectar
+from consulta_legal.busca import buscar
+from consulta_legal.embeddings import criar_embeddings
+
+PASTA = Path(__file__).parents[2] / "avaliacao"
+
+
+@dataclass(frozen=True)
+class Pergunta:
+    id: int
+    pergunta: str
+    lei: str | None
+    artigos: list[str]
+    evidencia: str | None
+
+
+def carregar_perguntas() -> list[Pergunta]:
+    conteudo = json.loads((PASTA / "perguntas.json").read_text(encoding="utf-8"))
+    return [Pergunta(**item) for item in conteudo["perguntas"]]
+
+
+def posicao_do_artigo(encontrados: list[tuple[str, str]], pergunta: Pergunta) -> int | None:
+    """Posição, a partir de 1, do primeiro trecho de um artigo esperado."""
+    for posicao, (lei, artigo) in enumerate(encontrados, start=1):
+        if lei == pergunta.lei and artigo in pergunta.artigos:
+            return posicao
+    return None
+
+
+def resumir(posicoes: list[int | None], tempos: list[float]) -> dict[str, float]:
+    return {
+        "acerto_1": mean(p == 1 for p in posicoes),
+        "acerto_5": mean(p is not None for p in posicoes),
+        "mrr_5": round(mean(1 / p if p else 0 for p in posicoes), 3),
+        "tempo_mediano_ms": round(median(tempos) * 1000),
+    }
+
+
+def salvar(nome: str, conteudo: dict[str, Any]) -> None:
+    pasta = PASTA / "resultados"
+    pasta.mkdir(exist_ok=True)
+    texto = json.dumps(conteudo, ensure_ascii=False, indent=1)
+    (pasta / f"{nome}.json").write_text(texto + "\n", encoding="utf-8")
+
+
+def main() -> None:
+    perguntas = [p for p in carregar_perguntas() if p.artigos]
+    embeddings = criar_embeddings(tentativas=8)
+    embeddings.consulta("aquecimento")  # o carregamento do modelo não entra no tempo
+    posicoes, tempos = [], []
+    with conectar() as conexao:
+        for pergunta in perguntas:
+            inicio = perf_counter()
+            trechos = buscar(conexao, embeddings, pergunta.pergunta)
+            tempos.append(perf_counter() - inicio)
+            posicoes.append(posicao_do_artigo([(t.lei, t.artigo) for t in trechos], pergunta))
+    resultado = resumir(posicoes, tempos)
+    print(f"simples: {resultado}")
+    print(
+        "Fora dos 5:", [p.id for p, posicao in zip(perguntas, posicoes, strict=True) if not posicao]
+    )
+    nome = embeddings.modelo.split("/")[-1]
+    salvar(
+        f"busca-{nome}",
+        {
+            "data": date.today().isoformat(),
+            "embeddings": embeddings.modelo,
+            "perguntas": len(perguntas),
+            "resultados": {"simples": resultado},
+            "posicoes": {
+                "simples": {p.id: posicao for p, posicao in zip(perguntas, posicoes, strict=True)}
+            },
+        },
+    )
+
+
+if __name__ == "__main__":
+    main()

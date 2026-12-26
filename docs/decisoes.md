@@ -41,3 +41,13 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
 - **A ingestão deixa a tabela igual aos arquivos.** Trechos novos entram, alterados perdem o vetor
   antigo e ausentes são removidos. Os vetores são gravados em lotes, então uma falha no meio não obriga
   a pagar de novo pelos que já foram calculados.
+
+## T4. Busca simples e perguntas
+
+- **As perguntas foram escritas a partir da lei, antes de medir qualquer busca.** Elas usam a linguagem
+  de quem não é advogado. Só duas citam o número do artigo.
+- **Cada pergunta traz uma frase literal da lei.** Um teste confere que a frase existe no artigo
+  indicado. Isso não substitui a revisão humana, que ainda não foi feita.
+- **O acerto é medido por artigo, sem usar o filtro de lei.** É a situação mais difícil para a busca.
+- **Em cada pergunta só um artigo conta como certo.** Se outro artigo também responder, o resultado
+  conta como erro. A medida é conservadora.
