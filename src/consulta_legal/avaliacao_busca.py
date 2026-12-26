@@ -12,7 +12,7 @@ from time import perf_counter
 from typing import Any
 
 from consulta_legal.banco import conectar
-from consulta_legal.busca import buscar
+from consulta_legal.busca import ModoDeBusca, buscar
 from consulta_legal.embeddings import criar_embeddings
 
 PASTA = Path(__file__).parents[2] / "avaliacao"
@@ -59,19 +59,25 @@ def salvar(nome: str, conteudo: dict[str, Any]) -> None:
 def main() -> None:
     perguntas = [p for p in carregar_perguntas() if p.artigos]
     embeddings = criar_embeddings(tentativas=8)
-    embeddings.consulta("aquecimento")  # o carregamento do modelo não entra no tempo
-    posicoes, tempos = [], []
+    resultados, posicoes = {}, {}
     with conectar() as conexao:
-        for pergunta in perguntas:
-            inicio = perf_counter()
-            trechos = buscar(conexao, embeddings, pergunta.pergunta)
-            tempos.append(perf_counter() - inicio)
-            posicoes.append(posicao_do_artigo([(t.lei, t.artigo) for t in trechos], pergunta))
-    resultado = resumir(posicoes, tempos)
-    print(f"simples: {resultado}")
-    print(
-        "Fora dos 5:", [p.id for p, posicao in zip(perguntas, posicoes, strict=True) if not posicao]
-    )
+        for modo in ModoDeBusca:
+            # A primeira busca carrega o modelo e não entra no tempo.
+            buscar(conexao, embeddings, "aquecimento", modo=modo)
+            encontradas, tempos = [], []
+            for pergunta in perguntas:
+                inicio = perf_counter()
+                trechos = buscar(conexao, embeddings, pergunta.pergunta, modo=modo)
+                tempos.append(perf_counter() - inicio)
+                encontradas.append(
+                    posicao_do_artigo([(t.lei, t.artigo) for t in trechos], pergunta)
+                )
+            resultados[modo.value] = resumir(encontradas, tempos)
+            posicoes[modo.value] = {
+                p.id: posicao for p, posicao in zip(perguntas, encontradas, strict=True)
+            }
+            erros = [id_ for id_, posicao in posicoes[modo.value].items() if posicao is None]
+            print(f"{modo.value}: {resultados[modo.value]} fora dos 5: {erros}")
     nome = embeddings.modelo.split("/")[-1]
     salvar(
         f"busca-{nome}",
@@ -79,10 +85,8 @@ def main() -> None:
             "data": date.today().isoformat(),
             "embeddings": embeddings.modelo,
             "perguntas": len(perguntas),
-            "resultados": {"simples": resultado},
-            "posicoes": {
-                "simples": {p.id: posicao for p, posicao in zip(perguntas, posicoes, strict=True)}
-            },
+            "resultados": resultados,
+            "posicoes": posicoes,
         },
     )
 

@@ -51,3 +51,37 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
 - **O acerto é medido por artigo, sem usar o filtro de lei.** É a situação mais difícil para a busca.
 - **Em cada pergunta só um artigo conta como certo.** Se outro artigo também responder, o resultado
   conta como erro. A medida é conservadora.
+
+## T5. Resposta
+
+- **Modelo `gemini-3.5-flash-lite`.** É a opção estável de baixo custo, tem camada gratuita e não tem
+  desativação marcada. Troca-se em `MODELO_DE_RESPOSTA`.
+- **O modelo devolve JSON com os ids que usou.** Lei, artigo e link vêm do banco, nunca do modelo.
+- **Uma citação errada rejeita a resposta inteira.** Retirar só a citação deixaria no ar um texto sem
+  base. A API responde "não encontrei" e registra o motivo no log.
+- **O texto também é conferido.** Se a resposta mencionar um artigo que não está nos trechos, é
+  rejeitada, mesmo com as citações certas.
+- **Campo `aviso` separado.** A spec exige o aviso em toda resposta. Colocá-lo dentro de `resposta`
+  mudaria o texto que o Sentinela avalia. A interface na spec foi atualizada.
+- **Pergunta e trechos vão em JSON, separados das instruções.** Isso reduz o risco de a pergunta ser
+  lida como instrução. A conferência das citações é a segunda barreira.
+- **Erros que a spec não previa.** Falha do modelo, como cota esgotada: 502. Chave ausente ou leis não
+  carregadas: 503, com a instrução do que fazer.
+- **Sem novas tentativas na API.** Repetir a chamada poderia passar dos 60 segundos. O limite vale para
+  cada chamada ao modelo. A ingestão e a avaliação tentam de novo.
+- **`httpx2` no lugar de `httpx`.** O SDK do Gemini usa `httpx2`, e os erros de uma biblioteca não são
+  reconhecidos pela outra. Com `httpx`, o tempo esgotado virava erro 500. O problema só apareceu ao usar
+  o SDK de verdade contra um servidor local que não respondia.
+
+## T6. Busca híbrida
+
+- **Fusão por posição (RRF, constante 60).** As notas das duas buscas têm escalas diferentes. Somar
+  posições evita inventar pesos.
+- **Palavras raras valem mais (IDF).** O `ts_rank` do PostgreSQL não considera a raridade. Com o peso,
+  a busca por palavra sozinha passou de 19 para 24 acertos em 40. Descartado: uma extensão de BM25, que
+  exigiria outra imagem do banco.
+- **"Artigo 49 do CDC" vai direto ao artigo.** Nem o vetor nem as palavras garantem um número exato.
+- **A híbrida sozinha não superou a simples no top 5.** Perguntas do dia a dia usam palavras diferentes
+  das da lei, e a busca por palavra traz ruído. Ela foi mantida porque amplia os candidatos: 38 dos 40
+  artigos certos aparecem no conjunto das duas buscas, contra 36 só por sentido. O reranking aproveita
+  essa diferença. Os números estão no README.

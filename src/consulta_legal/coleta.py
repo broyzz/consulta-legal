@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
 
-import httpx
+import httpx2
 
 from consulta_legal.divisao import Artigo, dividir_em_artigos
 
@@ -48,8 +48,8 @@ LEIS = {
 
 
 def baixar(lei: Lei) -> str:
-    transporte = httpx.HTTPTransport(retries=3)
-    with httpx.Client(headers=CABECALHOS, timeout=60, transport=transporte) as cliente:
+    transporte = httpx2.HTTPTransport(retries=3)
+    with httpx2.Client(headers=CABECALHOS, timeout=60, transport=transporte) as cliente:
         resposta = cliente.get(lei.fonte)
     resposta.raise_for_status()
     return resposta.content.decode("cp1252")

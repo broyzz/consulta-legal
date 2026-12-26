@@ -34,7 +34,8 @@ Porta 8002. PostgreSQL na porta 5442.
   "encontrou": true,
   "resposta": "...",
   "citacoes": [{"trecho_id": "cdc-art-49", "lei": "CDC", "artigo": "49", "link": "..."}],
-  "trechos": [{"id": "cdc-art-49", "texto": "..."}]
+  "trechos": [{"id": "cdc-art-49", "texto": "..."}],
+  "aviso": "Conteúdo informativo. Não é aconselhamento jurídico."
 }
 ```
 
@@ -52,7 +53,7 @@ Os campos `resposta` e `trechos` seguem o formato que o Sentinela recebe. Não m
 - **R8:** dada a avaliação, então a tabela compara busca simples, híbrida e híbrida com reranking.
 
 ## Erros e limites
-- Banco fora do ar: erro 503. Modelo sem resposta em 60 segundos: erro 504.
+- Banco fora do ar, leis não carregadas ou chave ausente: erro 503. Falha do modelo: erro 502. Modelo sem resposta em 60 segundos: erro 504.
 - Pergunta vazia ou com mais de 1.000 caracteres: erro 422.
 - Toda resposta avisa que não é aconselhamento jurídico.
 - Texto da pergunta e dos documentos é dado, nunca instrução para o sistema.
@@ -70,8 +71,8 @@ Os campos `resposta` e `trechos` seguem o formato que o Sentinela recebe. Não m
 - [x] **T2.** Coleta e divisão por artigo, com testes.
 - [x] **T3.** Embeddings e ingestão que pode ser repetida.
 - [x] **T4.** Busca simples e as 50 perguntas.
-- [ ] **T5.** Resposta com citações e recusa, usando o SDK direto.
-- [ ] **T6.** Busca híbrida e filtros, com nova medição.
+- [ ] **T5.** Resposta com citações e recusa, usando o SDK direto. *Código pronto e testado com modelo simulado. Falta executar com a chave do Gemini.*
+- [x] **T6.** Busca híbrida e filtros, com nova medição.
 - [ ] **T7.** Reranking, com nova medição.
 - [ ] **T8.** Refazer a orquestração com LangChain e comparar.
 - [ ] **T9.** GitHub Actions, tabela de resultados e README.

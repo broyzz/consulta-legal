@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     # "local" roda na própria máquina, sem chave e sem custo.
     embeddings: Literal["gemini", "local"] = "gemini"
     modelo_de_embeddings: str = "gemini-embedding-2"
+    modelo_de_resposta: str = "gemini-3.5-flash-lite"
 
 
 settings = Settings()
