@@ -1,12 +1,14 @@
 import os
 from collections.abc import Iterator
 
+import numpy as np
 import psycopg
 import pytest
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from consulta_legal.banco import Conexao, conectar
+from consulta_legal.banco import Conexao, conectar, criar_tabelas
 from consulta_legal.config import settings
+from consulta_legal.embeddings import Vetor
 
 BANCO_DE_TESTE = "consulta_legal_teste"
 
@@ -31,3 +33,29 @@ def url_teste() -> str:
 def conexao(url_teste: str) -> Iterator[Conexao]:
     with conectar(url_teste) as aberta:
         yield aberta
+
+
+class EmbeddingsFalsos:
+    """Vetores previsíveis: cada dimensão conta uma palavra do vocabulário."""
+
+    modelo = "falso"
+    vocabulario = ["férias", "desistir", "salário", "produto"]
+
+    def __init__(self) -> None:
+        self.textos_calculados = 0
+
+    def documentos(self, textos: list[str]) -> list[Vetor]:
+        self.textos_calculados += len(textos)
+        return [self.consulta(texto) for texto in textos]
+
+    def consulta(self, texto: str) -> Vetor:
+        contagem = [texto.lower().count(palavra) + 0.01 for palavra in self.vocabulario]
+        return np.array(contagem, dtype=np.float32)
+
+
+@pytest.fixture
+def banco_vazio(conexao: Conexao) -> Conexao:
+    conexao.autocommit = True
+    conexao.execute("DROP TABLE IF EXISTS vetores, trechos")
+    criar_tabelas(conexao)
+    return conexao

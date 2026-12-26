@@ -28,3 +28,16 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
 - **Link com âncora só quando a página tem uma.** A página do CDC não tem âncoras, e 96 artigos da CLT
   também não. Nesses casos o link abre a lei no início.
 - **A coleta falha se vierem artigos de menos.** Isso evita gravar dados ruins se o site mudar.
+
+## T3. Embeddings e ingestão
+
+- **Gemini: `gemini-embedding-2` com 768 dimensões.** É o tamanho menor entre os recomendados pela
+  documentação e já vem normalizado. O `gemini-embedding-001` tem desativação marcada para 2028.
+- **Alternativa local: `intfloat/multilingual-e5-small` com 384 dimensões.** Roda na CPU, sem chave e
+  sem custo. É escolhida com `EMBEDDINGS=local`.
+- **Vetores em tabela separada, com o nome do modelo.** Os dois modelos podem conviver no banco e ser
+  comparados. Vetores de modelos diferentes nunca são misturados na mesma busca.
+- **Sem índice aproximado (HNSW).** São 1.284 trechos. A busca exata é rápida e não perde resultados.
+- **A ingestão deixa a tabela igual aos arquivos.** Trechos novos entram, alterados perdem o vetor
+  antigo e ausentes são removidos. Os vetores são gravados em lotes, então uma falha no meio não obriga
+  a pagar de novo pelos que já foram calculados.

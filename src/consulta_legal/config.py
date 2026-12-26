@@ -1,5 +1,7 @@
 """Configurações lidas do ambiente ou do arquivo .env."""
 
+from typing import Literal
+
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -12,6 +14,10 @@ class Settings(BaseSettings):
         "postgresql://consulta:consulta@localhost:5442/consulta_legal"
     )
     gemini_api_key: SecretStr = SecretStr("")
+
+    # "local" roda na própria máquina, sem chave e sem custo.
+    embeddings: Literal["gemini", "local"] = "gemini"
+    modelo_de_embeddings: str = "gemini-embedding-2"
 
 
 settings = Settings()
