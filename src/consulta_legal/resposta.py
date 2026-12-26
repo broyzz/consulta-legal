@@ -12,8 +12,10 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field, ValidationError
 
-from consulta_legal.busca import TrechoEncontrado
+from consulta_legal.banco import Conexao
+from consulta_legal.busca import ModoDeBusca, TrechoEncontrado, buscar
 from consulta_legal.config import settings
+from consulta_legal.embeddings import Embeddings
 from consulta_legal.gemini import criar_cliente
 
 log = logging.getLogger(__name__)
@@ -61,12 +63,25 @@ class RespostaConferida:
     motivo_da_rejeicao: str | None = None
 
 
+@dataclass(frozen=True)
+class Execucao:
+    """Resultado do caminho completo: busca, geração e conferência."""
+
+    trechos: list[TrechoEncontrado]
+    geracao: Geracao
+    conferida: RespostaConferida
+
+
 class Modelo(Protocol):
     def gerar(self, pergunta: str, trechos: Sequence[TrechoEncontrado]) -> Geracao: ...
 
 
 class RespostaInvalida(RuntimeError):
     """O modelo não devolveu o formato combinado."""
+
+
+class LeisNaoCarregadas(RuntimeError):
+    pass
 
 
 class ModeloGemini:
@@ -101,6 +116,21 @@ class ModeloGemini:
 @cache
 def criar_modelo(tentativas: int = 1) -> Modelo:
     return ModeloGemini(criar_cliente(tentativas), settings.modelo_de_resposta)
+
+
+def responder(
+    conexao: Conexao,
+    embeddings: Embeddings,
+    modelo: Modelo,
+    pergunta: str,
+    lei: str | None = None,
+    modo: ModoDeBusca = ModoDeBusca.RERANKING,
+) -> Execucao:
+    trechos = buscar(conexao, embeddings, pergunta, lei, modo)
+    if not trechos:
+        raise LeisNaoCarregadas
+    geracao = modelo.gerar(pergunta, trechos)
+    return Execucao(trechos, geracao, conferir(geracao.conteudo, trechos))
 
 
 def montar_mensagem(pergunta: str, trechos: Sequence[TrechoEncontrado]) -> str:

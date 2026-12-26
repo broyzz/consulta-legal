@@ -98,3 +98,20 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
 - **Liga e desliga com `RERANKING` na API e com `--modo` na linha de comando.**
 - **As escolhas foram feitas olhando as mesmas 40 perguntas.** O resultado pode ser um pouco otimista
   para perguntas novas.
+
+## T8. LangChain
+
+- **A API continua com o SDK direto.** As duas versões têm o mesmo comportamento nos testes. O caminho é
+  linear, e a cadeia só acrescentou dependências. A versão em LangChain fica para comparação.
+- **As duas versões usam a mesma busca, as mesmas instruções e a mesma conferência.** Assim a comparação
+  mede só a orquestração.
+- **LangChain e Ragas ficam no grupo `avaliacao`.** Para instalar só a API: `uv sync --no-default-groups`.
+
+## T9. Avaliação das respostas
+
+- **O Ragas acessa o Gemini pelo endereço compatível com OpenAI.** É o caminho que ele suporta melhor e
+  evita mais uma dependência.
+- **O juiz é o mesmo modelo que responde.** É barato, mas um modelo tende a ser generoso consigo mesmo.
+  Por isso há uma amostra para revisão manual.
+- **As respostas são salvas antes da fidelidade.** Se o juiz falhar, as respostas já pagas não se perdem.
+- **O custo não inclui o vetor da pergunta nem o juiz.** Modelo sem preço cadastrado fica sem custo.

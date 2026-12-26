@@ -1,5 +1,11 @@
+import contextlib
+import json
 import os
+import threading
+import time
 from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
 
 import numpy as np
 import psycopg
@@ -59,3 +65,56 @@ def banco_vazio(conexao: Conexao) -> Conexao:
     conexao.execute("DROP TABLE IF EXISTS vetores, trechos")
     criar_tabelas(conexao)
     return conexao
+
+
+class GeminiFalso:
+    """Servidor HTTP local no formato do Gemini, para exercitar o SDK de verdade."""
+
+    def __init__(self) -> None:
+        self.pedidos: list[dict[str, Any]] = []
+        self.conteudo: dict[str, Any] = {}
+        self.status = 200
+        self.espera = 0.0
+        falso = self
+
+        class Tratador(BaseHTTPRequestHandler):
+            def log_message(self, *_: Any) -> None:
+                pass
+
+            def do_POST(self) -> None:
+                tamanho = int(self.headers["content-length"])
+                falso.pedidos.append(json.loads(self.rfile.read(tamanho)))
+                time.sleep(falso.espera)
+                corpo = json.dumps(falso.resposta()).encode()
+                with contextlib.suppress(OSError):  # o cliente pode ter desistido
+                    self.send_response(falso.status)
+                    self.send_header("content-type", "application/json")
+                    self.send_header("content-length", str(len(corpo)))
+                    self.end_headers()
+                    self.wfile.write(corpo)
+
+        self.servidor = ThreadingHTTPServer(("127.0.0.1", 0), Tratador)
+        self.url = f"http://127.0.0.1:{self.servidor.server_port}"
+
+    def resposta(self) -> dict[str, Any]:
+        if self.status != 200:
+            return {"error": {"code": self.status, "message": "erro", "status": "ERRO"}}
+        partes = [{"text": json.dumps(self.conteudo)}]
+        return {
+            "candidates": [{"content": {"role": "model", "parts": partes}, "finishReason": "STOP"}],
+            "usageMetadata": {
+                "promptTokenCount": 100,
+                "candidatesTokenCount": 20,
+                "thoughtsTokenCount": 5,
+                "totalTokenCount": 125,
+            },
+        }
+
+
+@pytest.fixture
+def gemini_falso() -> Iterator[GeminiFalso]:
+    falso = GeminiFalso()
+    threading.Thread(target=falso.servidor.serve_forever, args=(0.01,), daemon=True).start()
+    yield falso
+    falso.servidor.shutdown()
+    falso.servidor.server_close()

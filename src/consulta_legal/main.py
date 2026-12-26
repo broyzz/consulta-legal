@@ -12,11 +12,17 @@ from google.genai.errors import APIError
 from pydantic import BaseModel, StringConstraints
 
 from consulta_legal.banco import Conexao, conectar
-from consulta_legal.busca import ModoDeBusca, buscar
+from consulta_legal.busca import ModoDeBusca
 from consulta_legal.config import settings
 from consulta_legal.embeddings import Embeddings, criar_embeddings
 from consulta_legal.gemini import ChaveAusente
-from consulta_legal.resposta import Modelo, RespostaInvalida, conferir, criar_modelo
+from consulta_legal.resposta import (
+    LeisNaoCarregadas,
+    Modelo,
+    RespostaInvalida,
+    criar_modelo,
+    responder,
+)
 
 logging.basicConfig(level=settings.log_level)
 log = logging.getLogger(__name__)
@@ -53,10 +59,6 @@ class Resposta(BaseModel):
     aviso: str = AVISO
 
 
-class BancoSemDados(RuntimeError):
-    pass
-
-
 def abrir_conexao() -> Iterator[Conexao]:
     with conectar() as conexao:
         yield conexao
@@ -84,10 +86,8 @@ def perguntar(
     modelo: Annotated[Modelo, Depends(obter_modelo)],
 ) -> Resposta:
     modo = ModoDeBusca.RERANKING if settings.reranking else ModoDeBusca.HIBRIDA
-    trechos = buscar(conexao, embeddings, entrada.pergunta, entrada.lei, modo)
-    if not trechos:
-        raise BancoSemDados
-    conferida = conferir(modelo.gerar(entrada.pergunta, trechos).conteudo, trechos)
+    execucao = responder(conexao, embeddings, modelo, entrada.pergunta, entrada.lei, modo)
+    conferida = execucao.conferida
     return Resposta(
         encontrou=conferida.encontrou,
         resposta=conferida.resposta,
@@ -95,7 +95,7 @@ def perguntar(
             Citacao(trecho_id=t.id, lei=t.lei, artigo=t.artigo, link=t.link)
             for t in conferida.citados
         ],
-        trechos=[TrechoEnviado(id=t.id, texto=t.texto) for t in trechos],
+        trechos=[TrechoEnviado(id=t.id, texto=t.texto) for t in execucao.trechos],
     )
 
 
@@ -110,7 +110,7 @@ def banco_fora_do_ar(_: Request, erro: Exception) -> JSONResponse:
 
 
 @app.exception_handler(psycopg.errors.UndefinedTable)
-@app.exception_handler(BancoSemDados)
+@app.exception_handler(LeisNaoCarregadas)
 def banco_sem_dados(_: Request, erro: Exception) -> JSONResponse:
     return _erro(503, "Leis não carregadas. Rode: uv run python -m consulta_legal.ingestao")
 
