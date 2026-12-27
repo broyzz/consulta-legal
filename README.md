@@ -8,13 +8,13 @@ Responde perguntas sobre o Código de Defesa do Consumidor (CDC) e a CLT, cita o
 "não encontrei" quando a lei não traz a resposta.
 
 > **In English:** retrieval-augmented question answering over two Brazilian laws. Hybrid search (pgvector and
-> full text) with a local reranker finds the right article in the top 5 for 87.5% of 40 test questions. Any
+> full text) with a local reranker finds the right article in the top 5 for 85% of 40 test questions. Any
 > answer citing something the model was not given is rejected by code.
 
 > Conteúdo informativo. Não é aconselhamento jurídico.
 
-**Situação:** a busca foi executada e medida. A geração de respostas está pronta e testada com um
-servidor simulado, mas **ainda não foi executada com o Gemini real**, porque falta a chave de API.
+**Situação:** a busca e as respostas com o Gemini real foram executadas e medidas. Faltam terminar a medição de
+fidelidade (Ragas) e comparar as respostas do LangChain, por causa dos limites da camada gratuita.
 
 ## O problema
 
@@ -61,18 +61,20 @@ Saída real de `uv run python -m consulta_legal.busca`, com os embeddings locais
 
 ### Busca
 
-Medida em 26/12/2026 com 40 perguntas, embeddings `intfloat/multilingual-e5-small` e reranking
+Medida em 27/12/2026 com 40 perguntas, no PostgreSQL do `docker-compose.yml`, embeddings `intfloat/multilingual-e5-small` e reranking
 `mmarco-mMiniLMv2-L12-H384-v1`, os dois em CPU. Meta: artigo certo entre os 5 primeiros em 85%.
 
 | Versão | Certo em 1º | Certo nos 5 primeiros | MRR@5 | Tempo mediano |
 |---|---|---|---|---|
-| Simples (só sentido) | 42,5% | 72,5% | 0,552 | 10 ms |
-| Híbrida (sentido + palavra) | 47,5% | 67,5% | 0,549 | 15 ms |
-| **Híbrida com reranking** | **57,5%** | **87,5%** | **0,671** | 1.023 ms |
+| Simples (só sentido) | 42,5% | 72,5% | 0,552 | 12 ms |
+| Híbrida (sentido + palavra) | 47,5% | 67,5% | 0,547 | 16 ms |
+| **Híbrida com reranking** | **60,0%** | **85,0%** | **0,673** | 761 ms |
 
 - A híbrida sozinha **piorou** o top 5. As pessoas perguntam com palavras diferentes das da lei, e a busca
   por palavra traz ruído. Ela compensa porque traz candidatos que o reranking aproveita.
-- O reranking atinge a meta, mas custa cerca de 1 segundo por pergunta.
+- O reranking atinge a meta, sem folga, e custa cerca de 0,8 segundo por pergunta.
+- A medição anterior dava 87,5%. A nota de um trecho dependia dos outros do mesmo lote, e o resultado mudava
+  de um banco para outro. Agora cada trecho é avaliado sozinho: ficou reproduzível e mais rápido.
 - As perguntas estão **sem revisão humana**, e as escolhas da busca foram feitas olhando esse mesmo
   conjunto. Com 40 perguntas, cada uma vale 2,5 pontos.
 
@@ -80,9 +82,22 @@ Dados completos: [avaliacao/resultados](avaliacao/resultados).
 
 ### Respostas
 
-**Ainda não medidas.** Recusas, fidelidade (Ragas), tempo e custo dependem da chave do Gemini. O comando
-está pronto em [docs/como-testar.md](docs/como-testar.md#5-medir-as-respostas) e foi ensaiado do começo ao
-fim com um servidor simulado. Se a cota gratuita acabar no meio, ele continua de onde parou.
+Medidas em 27/12/2026 com o `gemini-3.5-flash-lite` e o SDK direto, uma vez, nas 50 perguntas:
+
+| Medida | Resultado | Meta |
+|---|---|---|
+| Recusou quando a lei não traz a resposta | **10 de 10** | 9 de 10 |
+| Citou o artigo esperado | 34 de 40 | — |
+| Recusou, embora a lei traga a resposta | 6 de 40 | — |
+| Citações rejeitadas pela conferência | 0 | — |
+| Tempo mediano | 3,0 s | — |
+| Custo médio por pergunta | US$ 0,0007 | — |
+| Fidelidade (Ragas) | **medição incompleta** | — |
+
+- **Toda resposta dada citou o artigo esperado.** As outras 6 são as mesmas em que a busca não
+  achou o artigo: sem a base, o modelo disse "não encontrei" em vez de inventar.
+- **O custo** é o preço da camada paga. A medição usou a gratuita.
+- Para continuar de onde parou, siga [docs/como-testar.md](docs/como-testar.md#5-medir-as-respostas).
 
 ### SDK direto ou LangChain
 
@@ -146,10 +161,11 @@ Cada critério da especificação, com a prova: [docs/criterios-de-aceite.md](do
 | Parte | Como |
 |---|---|
 | Coleta, ingestão e busca | Execução real, com as leis completas |
-| Docker Compose | No GitHub Actions. Não foi executado na máquina de desenvolvimento |
+| Docker Compose | No Docker Desktop (Windows) e no GitHub Actions |
 | SDK do Gemini, LangChain e Ragas | Bibliotecas reais contra um [servidor HTTP simulado](tests/gemini_falso.py) |
 | Embeddings do Gemini | Só com cliente simulado |
-| Respostas, custo e fidelidade reais | **Pendente** |
+| Respostas, recusas, tempo e custo | Gemini real, com o SDK direto, nas 50 perguntas |
+| Fidelidade e respostas do LangChain | **Pendente** com o Gemini real |
 
 ## Limitações
 

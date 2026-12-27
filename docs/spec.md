@@ -71,14 +71,14 @@ Os campos `resposta` e `trechos` seguem o formato que o Sentinela recebe. Não m
 - [x] **T2.** Coleta e divisão por artigo, com testes.
 - [x] **T3.** Embeddings e ingestão que pode ser repetida.
 - [x] **T4.** Busca simples e as 50 perguntas.
-- [ ] **T5.** Resposta com citações e recusa, usando o SDK direto. *Código pronto e testado com modelo simulado. Falta executar com a chave do Gemini.*
+- [x] **T5.** Resposta com citações e recusa, usando o SDK direto. *Executado com o Gemini real em 2026-12-27.*
 - [x] **T6.** Busca híbrida e filtros, com nova medição.
 - [x] **T7.** Reranking, com nova medição.
 - [ ] **T8.** Refazer a orquestração com LangChain e comparar. *Comparados comportamento e tempo com servidor simulado. Falta comparar as respostas reais.*
-- [ ] **T9.** GitHub Actions, tabela de resultados e README. *Falta a tabela das respostas, que depende da chave.*
+- [ ] **T9.** GitHub Actions, tabela de resultados e README. *Tabela das respostas publicada. Falta a fidelidade.*
 
 ## Conferência dos critérios
-R1 a R4, R7 e R8 atendidos. R5 e R6 dependem do Gemini real. Provas em `docs/criterios-de-aceite.md`.
+R1 a R8 atendidos. Provas em `docs/criterios-de-aceite.md`.
 
 ## Decisões tomadas
 - O tema são leis: Código de Defesa do Consumidor e CLT.

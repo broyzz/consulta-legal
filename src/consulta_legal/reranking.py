@@ -19,4 +19,6 @@ def _carregar() -> TextCrossEncoder:
 
 
 def pontuar(pergunta: str, textos: list[str]) -> list[float]:
-    return list(_carregar().rerank(pergunta, textos, batch_size=8))
+    # Um trecho por vez: a versão compacta calcula a escala dos números pelo lote inteiro. Com lotes
+    # maiores, a nota de um trecho mudava conforme os vizinhos, e os trechos trocavam de posição.
+    return list(_carregar().rerank(pergunta, textos, batch_size=1))

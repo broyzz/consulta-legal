@@ -12,7 +12,7 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
   carregados. Sem banco, os testes que dependem dele são pulados na máquina local e falham no CI.
 - **O CI sobe o próprio `docker-compose.yml`.** Isso testa o arquivo que o usuário vai usar.
   Descartado: `services` do GitHub Actions, que testaria outra configuração.
-- **Desenvolvimento sem Docker.** A máquina de desenvolvimento não tinha Docker. As execuções locais
+- **Desenvolvimento sem Docker, no começo.** Até 26/12/2026, a máquina não tinha Docker. As execuções locais
   usaram um PostgreSQL 18.6 com pgvector 0.8.7 instalado fora do projeto, na mesma porta. O Compose
   foi testado no GitHub Actions.
 
@@ -96,9 +96,12 @@ Registre aqui: o que foi decidido, o motivo e a alternativa descartada.
 - **`mmarco-mMiniLMv2-L12-H384-v1` em versão compacta de 118 MB.** É pequeno, multilíngue e tem licença
   Apache 2.0. Roda na CPU. Descartados: `jina-reranker-v2`, cuja licença proíbe uso comercial, e
   `bge-reranker-v2-m3`, com 570 MB ou mais.
-- **Reordena 20 candidatos.** O custo cresce com a quantidade: a busca passa de cerca de 15 ms para
-  1 segundo em um notebook. O artigo certo estava entre os 20 em 35 das 40 perguntas, e o reranking levou
-  todas as 35 ao top 5. O próximo ganho depende de melhorar os candidatos.
+- **Reordena 20 candidatos.** O custo cresce com a quantidade: a busca passa de cerca de 16 ms para
+  0,8 segundo em um notebook. Em 34 das 40 perguntas, o artigo certo chega ao top 5. O próximo ganho depende de melhorar os candidatos.
+- **Um trecho por vez, sem lotes.** A versão compacta calcula a escala dos números pelo lote inteiro. Com
+  lotes de 8, tirar um candidato mudava as notas dos outros em até 0,45, e a mesma pergunta dava resultados
+  diferentes em bancos diferentes. Sem lotes, a nota só depende da pergunta e do trecho. Também ficou mais
+  rápido, porque textos curtos não são mais completados até o tamanho do maior.
 - **O artigo pedido pelo número continua em primeiro.** Modelos de reranking confundem números parecidos.
 - **Liga e desliga com `RERANKING` na API e com `--modo` na linha de comando.**
 - **As escolhas foram feitas olhando as mesmas 40 perguntas.** O resultado pode ser um pouco otimista
